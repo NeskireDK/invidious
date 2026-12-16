@@ -21,10 +21,7 @@ module Invidious::Routes::VideoPlayback
     end
 
     # Sanity check, to avoid being used as an open proxy.
-    # Anchored (`\A`/`\z`), so the hostname must consist *entirely* of a
-    # googlevideo.com / c.youtube.com address — an attacker-controlled suffix
-    # like `evil.googlevideo.com.attacker.net` must not pass.
-    if !host.matches?(/\A[\w-]+\.(?:googlevideo|c\.youtube)\.com\z/)
+    if !host.matches?(MediaRelay::GOOGLEVIDEO_HOST)
       return Errors.error_template(400, "Invalid \"host\" parameter.")
     end
 
@@ -126,8 +123,8 @@ module Invidious::Routes::VideoPlayback
 
       upstream = URI.parse(host)
       requested_range = parse_range(env.request.headers["Range"]?)
-      MediaRelay.new(env, client, url, headers, requested_range, region) do
-        make_client(upstream, region, force_resolve: true)
+      MediaRelay.new(env, client, upstream, url, headers, requested_range, region) do |googlevideo|
+        make_client(googlevideo, region, force_resolve: true)
       end.relay
     end
     client.close
