@@ -6,7 +6,18 @@ class Invidious::Routes::MediaRelay
   PAUSE_PER_FAILURE             = 200.milliseconds
   COPY_BUFFER_BYTES             = 32_768
 
+  # Anchored, so a look-alike such as `evil.googlevideo.com.attacker.net` never matches.
+  GOOGLEVIDEO_HOST = /\A[\w-]+\.(?:googlevideo|c\.youtube)\.com\z/
+
   class BrokenUpstream < IO::Error
+  end
+
+  class MovedElsewhere < BrokenUpstream
+    getter location : URI
+
+    def initialize(@location)
+      super("googlevideo moved the file to #{@location.host}")
+    end
   end
 
   @next_byte : Int64
@@ -15,11 +26,12 @@ class Invidious::Routes::MediaRelay
   def initialize(
     @env : HTTP::Server::Context,
     @client : HTTP::Client,
+    @upstream : URI,
     @url : String,
     @headers : HTTP::Headers,
     requested_range : {Int64, Int64?},
     @region : String?,
-    &@connect : -> HTTP::Client
+    &@connect : URI -> HTTP::Client
   )
     @first_byte, @last_byte = requested_range
     @next_byte = @first_byte
@@ -72,7 +84,7 @@ class Invidious::Routes::MediaRelay
 
   private def pass_on(reply, piece_end : Int64) : Nil
     if @answer_started
-      raise BrokenUpstream.new("googlevideo answered #{reply.status_code}") unless reply.status_code == 206
+      reject_unless_next_piece(reply)
     elsif location = reply.headers["Location"]?
       @finished = true
       return redirect_player_to(location)
@@ -82,6 +94,14 @@ class Invidious::Routes::MediaRelay
 
     copy_body(reply)
     check_everything_arrived_up_to(piece_end)
+  end
+
+  private def reject_unless_next_piece(reply) : Nil
+    return if reply.status_code == 206
+
+    location = reply.headers["Location"]?.try { |url| URI.parse(url) }
+    raise MovedElsewhere.new(location) if location && location.host.try(&.matches?(GOOGLEVIDEO_HOST))
+    raise BrokenUpstream.new("googlevideo answered #{reply.status_code}")
   end
 
   private def end_of_piece : Int64
@@ -145,6 +165,11 @@ class Invidious::Routes::MediaRelay
     end
   end
 
+  private def move_to(location : URI) : Nil
+    @upstream = URI.new(scheme: "https", host: location.host)
+    @url = location.request_target
+  end
+
   private def recover_from(failure : Exception) : Nil
     @failures_without_progress += 1
     description = "videoplayback broke at byte #{@next_byte} of #{@last_byte || "unknown"} (#{failure.class}: #{failure.message})"
@@ -158,6 +183,7 @@ class Invidious::Routes::MediaRelay
     LOGGER.warn("#{description}, resuming on a new connection")
     sleep PAUSE_PER_FAILURE * (@failures_without_progress - 1)
     @client.close
-    @client = @connect.call
+    move_to(failure.location) if failure.is_a?(MovedElsewhere)
+    @client = @connect.call(@upstream)
   end
 end
