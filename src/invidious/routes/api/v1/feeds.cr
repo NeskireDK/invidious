@@ -8,7 +8,7 @@ module Invidious::Routes::API::V1::Feeds
     trending_type = env.params.query["type"]?
 
     begin
-      trending, _ = Invidious::Feeds::Trending.fetch(trending_type, region, locale)
+      trending, _ = Invidious::PersonalFeeds.trending(env) || Invidious::Feeds::Trending.fetch(trending_type, region, locale)
     rescue ex
       return Errors.error_json(500, ex)
     end
@@ -36,7 +36,7 @@ module Invidious::Routes::API::V1::Feeds
 
     JSON.build do |json|
       json.array do
-        popular_videos.each do |video|
+        (Invidious::PersonalFeeds.popular(env) || popular_videos).each do |video|
           video.to_json(locale, json)
         end
       end

@@ -164,6 +164,10 @@ class Config
   # without authentication.
   property trending_playlists : Array(String) = [] of String
   property popular_playlists : Array(String) = [] of String
+  # Suggestion lanes a logged-in viewer gets as Popular and Trending (ArikTube
+  # extension). Empty serves everybody the same feed.
+  property personal_popular_lane : String = ""
+  property personal_trending_lane : String = ""
   # Content kinds the subscription feed admits (ArikTube extension): "video",
   # "short", "live". Unclassified entries are always shown and an empty list
   # admits everything, so the feed cannot end up blank.

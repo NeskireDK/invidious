@@ -35,6 +35,7 @@ module Invidious::Routes::Feeds
     locale = env.get("preferences").as(Preferences).locale
 
     if CONFIG.popular_enabled
+      popular = Invidious::PersonalFeeds.popular(env) || popular_videos
       templated "feeds/popular"
     else
       message = I18n.translate(locale, "The Popular feed has been disabled by the administrator.")
@@ -53,7 +54,7 @@ module Invidious::Routes::Feeds
     region ||= preferences.region
 
     begin
-      trending, plid = Invidious::Feeds::Trending.fetch(trending_type, region, locale)
+      trending, plid = Invidious::PersonalFeeds.trending(env) || Invidious::Feeds::Trending.fetch(trending_type, region, locale)
     rescue ex
       return Errors.error_template(500, ex)
     end
