@@ -103,6 +103,7 @@ class AuthHandler < Kemal::Handler
 
         scopes = [":*"]
         session = sid
+        Invidious::PersonalFeeds.remember_viewer(env, sid) if user
       end
 
       if !user

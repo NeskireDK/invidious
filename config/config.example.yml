@@ -441,6 +441,18 @@ https_only: false
 #  - IVPLxxxxxxxxxxxxxxxxxxxx
 
 ##
+## Personal Popular and Trending (ArikTube extension).
+##
+## Names the iv-suggest lane a logged-in viewer gets instead of the feeds
+## above. Logged-out viewers, and accounts without that lane, still get the
+## feeds above.
+##
+## Default: "" (everybody gets the same feed)
+##
+#personal_popular_lane: home-mix
+#personal_trending_lane: just-uploaded
+
+##
 ## Subscription feed content kinds (ArikTube extension).
 ##
 ## Which kinds of upload the subscription feed shows. YouTube publishes a
